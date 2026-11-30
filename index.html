@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prancheta do Dia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: régua de tempo no topo (barra proporcional do dia), depois duas colunas — formulário à esquerda, cronograma à direita; uma coluna no celular. */
+:root{
+  --bg:#F3F4F7; --surface:#FFFFFF; --ink:#16181F; --muted:#626777; --line:#DDE0E8;
+  --accent:#3046E8; --accent-ink:#FFFFFF; --accent-soft:#E6E9FD;
+  --grace:#9AA0B0; --done:#1E9E6A; --now:#E8590C;
+  --c-grafico:#E0457B; --c-produto:#3046E8; --c-reuniao:#F59F00; --c-pesquisa:#12A594; --c-admin:#7C5CD6;
+  --font-display:"Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12141A; --surface:#1B1E26; --ink:#ECEEF4; --muted:#9BA1B2; --line:#2C303B;
+  --accent:#7D8CFF; --accent-ink:#10121A; --accent-soft:#252A4A;
+  --grace:#5E6474; --done:#3CCB8E; --now:#FF8A4C;
+  --c-grafico:#FF6B9C; --c-produto:#7D8CFF; --c-reuniao:#FFC044; --c-pesquisa:#34D1BE; --c-admin:#A88BFF;
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12141A; --surface:#1B1E26; --ink:#ECEEF4; --muted:#9BA1B2; --line:#2C303B;
+  --accent:#7D8CFF; --accent-ink:#10121A; --accent-soft:#252A4A;
+  --grace:#5E6474; --done:#3CCB8E; --now:#FF8A4C;
+  --c-grafico:#FF6B9C; --c-produto:#7D8CFF; --c-reuniao:#FFC044; --c-pesquisa:#34D1BE; --c-admin:#A88BFF;
+  color-scheme:dark }
+
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+@media (max-width:640px){.ticks span:not(:first-child):not(:last-child):nth-child(even){display:none}}
+@media (max-width:420px){.ticks span:not(:first-child):not(:last-child){display:none}}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:flex;flex-direction:column;gap:24px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.brand h1{font-family:var(--font-display);font-weight:800;font-size:clamp(28px,4vw,40px);letter-spacing:-.02em;margin:0;line-height:1.05;text-wrap:balance}
+.brand p{margin:6px 0 0;color:var(--muted);max-width:52ch}
+.daymeta{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-width:0;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="time"],input[type="number"]{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* Resumo */
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stat{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.stat b{font-family:var(--font-mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat span{font-size:12px;color:var(--muted)}
+@media (max-width:640px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Régua do dia */
+.ruler{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.ruler-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.ruler-head h2{font-family:var(--font-display);font-size:17px;font-weight:700;margin:0}
+.bar{position:relative;display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--bg)}
+.seg{height:100%;min-width:2px;position:relative;display:flex;align-items:center;padding:0 6px;font-size:11px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.grace{background:repeating-linear-gradient(135deg,var(--grace) 0 3px,transparent 3px 7px);color:transparent}
+.seg.isdone{opacity:.35}
+.nowline{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--now);border-radius:2px}
+.ticks{position:relative;height:18px;margin-top:6px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}
+.ticks span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* Colunas */
+.cols{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.panel h2{font-family:var(--font-display);font-size:19px;font-weight:700;margin:0;letter-spacing:-.01em}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin:-6px 0 0}
+.btn{font:inherit;font-weight:600;border:1px solid transparent;border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:var(--bg)}
+.btn.small{padding:6px 10px;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;border:1px dashed var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.sep{height:1px;background:var(--line);margin:2px 0}
+
+/* Cronograma */
+.sched-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.task{display:grid;grid-template-columns:86px 22px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task.dragging{opacity:.4}
+.task.drop-above{box-shadow:inset 0 2px 0 var(--accent)}
+.time{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:13px;line-height:1.35;padding-top:1px}
+.time b{display:block;font-weight:600;font-size:14px}
+.time span{color:var(--muted)}
+.check{appearance:none;width:22px;height:22px;border:2px solid var(--line);border-radius:6px;margin:0;padding:0;cursor:pointer;display:grid;place-items:center;background:var(--surface)}
+.check:checked{background:var(--done);border-color:var(--done)}
+.check:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.body{min-width:0;display:flex;flex-direction:column;gap:4px}
+.title{font-weight:600;overflow-wrap:anywhere}
+.task.done .title{text-decoration:line-through;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--muted);align-items:center}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.tag i{width:8px;height:8px;border-radius:50%}
+.pill-now{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--now);border:1px solid var(--now);border-radius:999px;padding:1px 7px}
+.task.current{background:linear-gradient(90deg,color-mix(in srgb,var(--now) 9%,transparent),transparent 70%)}
+.tools{display:flex;gap:2px}
+.icon{font:inherit;width:30px;height:30px;border-radius:6px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.icon:hover{background:var(--bg);color:var(--ink)}
+.icon:disabled{opacity:.3;cursor:default;background:transparent}
+.icon svg{width:16px;height:16px}
+.grace-row{display:grid;grid-template-columns:86px 22px minmax(0,1fr);gap:12px;align-items:center;padding:2px 0 10px;font-size:12px;color:var(--muted)}
+.grace-row .time{font-size:12px;color:var(--muted)}
+.grace-line{display:flex;align-items:center;gap:8px}
+.grace-line::before{content:"";flex:0 0 22px;height:8px;border-radius:2px;background:repeating-linear-gradient(135deg,var(--grace) 0 2px,transparent 2px 5px)}
+.empty{padding:28px 8px;text-align:center;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+@media (max-width:480px){
+  .task{grid-template-columns:62px 22px minmax(0,1fr);}
+  .tools{grid-column:3;justify-self:start;margin-left:-6px}
+  .grace-row{grid-template-columns:62px 22px minmax(0,1fr)}
+  .time b{font-size:13px}
+}
+@media (prefers-reduced-motion:no-preference){.task,.seg{transition:opacity .2s}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Prancheta do Dia</h1>
+      <p>Organize as tarefas do dia, com a duração de cada uma e um respiro opcional entre elas. O cronograma se monta sozinho.</p>
+    </div>
+    <div class="daymeta">
+      <div class="field" style="width:120px">
+        <label for="dayStart">Início do dia</label>
+        <input type="time" id="dayStart" value="09:00">
+      </div>
+      <div class="field" style="width:150px">
+        <label for="defGrace">Carência padrão (min)</label>
+        <input type="number" id="defGrace" min="0" step="5" value="10">
+      </div>
+    </div>
+  </header>
+
+  <section class="summary" aria-label="Resumo do dia">
+    <div class="stat"><span>Término previsto</span><b id="sEnd">--:--</b></div>
+    <div class="stat"><span>Tempo de trabalho</span><b id="sWork">0h</b></div>
+    <div class="stat"><span>Carência total</span><b id="sGrace">0min</b></div>
+    <div class="stat"><span>Concluídas</span><b id="sDone">0/0</b></div>
+  </section>
+
+  <section class="ruler" aria-label="Linha do tempo do dia">
+    <div class="ruler-head">
+      <h2>Linha do tempo</h2>
+      <span class="lbl" id="nowLabel"></span>
+    </div>
+    <div class="bar" id="bar"></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="cols">
+    <form class="panel" id="form" autocomplete="off">
+      <h2 id="formTitle">Nova tarefa</h2>
+      <div class="field">
+        <label for="fTitle">Tarefa</label>
+        <input id="fTitle" required maxlength="120" placeholder="Ex.: Refinar logo do cliente Aurora">
+      </div>
+      <div class="field">
+        <label for="fCat">Categoria</label>
+        <select id="fCat"></select>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="fDur">Duração (min)</label>
+          <input id="fDur" type="number" min="5" step="5" value="60" required>
+        </div>
+        <div class="field">
+          <label for="fGrace">Carência depois (min)</label>
+          <input id="fGrace" type="number" min="0" step="5" placeholder="padrão">
+        </div>
+      </div>
+      <p class="hint">Carência é o intervalo antes da próxima tarefa. Deixe em branco para usar a padrão, ou 0 para emendar direto.</p>
+      <div class="actions">
+        <button class="btn" type="submit" id="fSubmit">Adicionar tarefa</button>
+        <button class="btn ghost" type="button" id="fCancel" hidden>Cancelar edição</button>
+      </div>
+      <div class="sep"></div>
+      <span class="lbl">Atalhos rápidos</span>
+      <div class="chips" id="presets"></div>
+    </form>
+
+    <section class="panel" aria-label="Cronograma">
+      <div class="sched-head">
+        <h2>Cronograma</h2>
+        <div class="actions" id="listActions">
+          <button class="btn ghost small" type="button" id="uncheckAll">Desmarcar todas</button>
+          <button class="btn ghost small" type="button" id="clearAll">Limpar dia</button>
+        </div>
+        <div class="confirm" id="confirmClear" hidden>
+          <span>Apagar todas as tarefas?</span>
+          <button class="btn small" type="button" id="confirmYes">Apagar</button>
+          <button class="btn ghost small" type="button" id="confirmNo">Cancelar</button>
+        </div>
+      </div>
+      <ol class="list" id="list"></ol>
+      <div class="foot">
+        <span>Arraste as tarefas ou use as setas para reordenar.</span>
+        <span id="saveNote"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+const CATS = {
+  grafico:{name:"Design gráfico", color:"--c-grafico"},
+  produto:{name:"Design de produto", color:"--c-produto"},
+  pesquisa:{name:"Pesquisa / referência", color:"--c-pesquisa"},
+  reuniao:{name:"Reunião / feedback", color:"--c-reuniao"},
+  admin:{name:"Admin / pausa", color:"--c-admin"}
+};
+const PRESETS = [
+  {title:"Moodboard e referências", cat:"pesquisa", dur:30},
+  {title:"Esboços / rafes", cat:"grafico", dur:45},
+  {title:"Identidade visual", cat:"grafico", dur:120},
+  {title:"Peças para redes sociais", cat:"grafico", dur:60},
+  {title:"Preparar arquivo para gráfica", cat:"grafico", dur:30},
+  {title:"Wireframes", cat:"produto", dur:90},
+  {title:"Protótipo no Figma", cat:"produto", dur:120},
+  {title:"Teste de usabilidade", cat:"produto", dur:60},
+  {title:"Handoff para dev", cat:"produto", dur:30},
+  {title:"Daily / alinhamento", cat:"reuniao", dur:15},
+  {title:"Apresentação ao cliente", cat:"reuniao", dur:45},
+  {title:"E-mails e orçamentos", cat:"admin", dur:30},
+  {title:"Almoço", cat:"admin", dur:60, grace:0}
+];
+const SAMPLE = {
+  start:"09:00", defGrace:10,
+  tasks:[
+    {title:"Daily com o time de produto", cat:"reuniao", dur:15, grace:5},
+    {title:"Responder e-mails e briefing novo", cat:"admin", dur:30, grace:null},
+    {title:"Wireframes do fluxo de checkout", cat:"produto", dur:90, grace:15},
+    {title:"Almoço", cat:"admin", dur:60, grace:0},
+    {title:"Refinar logo do cliente Aurora", cat:"grafico", dur:120, grace:null},
+    {title:"Apresentação de proposta ao cliente", cat:"reuniao", dur:45, grace:null},
+    {title:"Exportar arquivos e organizar pastas", cat:"grafico", dur:30, grace:0}
+  ]
+};
+const KEY = "prancheta-do-dia-v1";
+const uid = () => Math.random().toString(36).slice(2,10);
+let state, editingId = null;
+
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(raw){ const s = JSON.parse(raw); if(s && Array.isArray(s.tasks)) return s; } }catch(e){}
+  return {start:SAMPLE.start, defGrace:SAMPLE.defGrace, tasks:SAMPLE.tasks.map(t=>({...t,id:uid(),done:false}))};
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); note("Salvo neste navegador"); }
+  catch(e){ note("Não foi possível salvar neste navegador"); }
+}
+let noteT; function note(t){ const el=$("#saveNote"); el.textContent=t; clearTimeout(noteT); noteT=setTimeout(()=>el.textContent="",2000); }
+
+const $ = s => document.querySelector(s);
+const toMin = hhmm => { const [h,m] = (hhmm||"09:00").split(":").map(Number); return (h||0)*60+(m||0); };
+const fmt = min => { min = Math.round(min); const d = Math.floor(min/1440); min = ((min%1440)+1440)%1440; const s = String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"); return d>0 ? s+" +"+d+"d" : s; };
+const dur = m => { m=Math.round(m); if(m<60) return m+"min"; const h=Math.floor(m/60), r=m%60; return r? h+"h"+String(r).padStart(2,"0") : h+"h"; };
+const graceOf = t => (t.grace===null || t.grace===undefined || t.grace==="") ? Number(state.defGrace)||0 : Number(t.grace);
+const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function schedule(){
+  let cur = toMin(state.start);
+  return state.tasks.map((t,i)=>{
+    const start = cur, end = cur + Number(t.dur);
+    const last = i === state.tasks.length-1;
+    const g = last ? 0 : graceOf(t);
+    cur = end + g;
+    return {t, start, end, grace:g, graceEnd:end+g};
+  });
+}
+function nowMin(){ const d=new Date(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }
+
+const ICON = {
+  up:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>',
+  down:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg>',
+  edit:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>',
+  del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg>'
+};
+
+function render(){
+  const sch = schedule();
+  const now = nowMin();
+  const startM = toMin(state.start);
+  const endM = sch.length ? sch[sch.length-1].end : startM;
+  const work = sch.reduce((a,s)=>a+Number(s.t.dur),0);
+  const grace = sch.reduce((a,s)=>a+s.grace,0);
+  const done = state.tasks.filter(t=>t.done).length;
+
+  $("#sEnd").textContent = sch.length ? fmt(endM) : "--:--";
+  $("#sWork").textContent = dur(work);
+  $("#sGrace").textContent = dur(grace);
+  $("#sDone").textContent = done+"/"+state.tasks.length;
+
+  // Linha do tempo
+  const total = Math.max(endM - startM, 1);
+  const bar = $("#bar"); bar.innerHTML = "";
+  sch.forEach(s=>{
+    const seg = document.createElement("div");
+    seg.className = "seg" + (s.t.done?" isdone":"");
+    seg.style.flex = s.t.dur + " 0 0";
+    seg.style.background = "var("+CATS[s.t.cat].color+")";
+    seg.title = s.t.title+" · "+fmt(s.start)+"–"+fmt(s.end);
+    seg.textContent = s.t.title;
+    bar.appendChild(seg);
+    if(s.grace>0){
+      const g = document.createElement("div");
+      g.className="seg grace"; g.style.flex = s.grace+" 0 0"; g.title="Carência · "+dur(s.grace);
+      bar.appendChild(g);
+    }
+  });
+  if(sch.length && now>=startM && now<=endM){
+    const l = document.createElement("div"); l.className="nowline"; l.style.left = ((now-startM)/total*100)+"%"; l.title="Agora · "+fmt(now);
+    bar.appendChild(l);
+  }
+  const ticks = $("#ticks"); ticks.innerHTML="";
+  if(sch.length){
+    const pts=[startM];
+    const step = total>480?120:60;
+    for(let m=Math.ceil((startM+1)/step)*step; m<endM-step*0.4; m+=step) pts.push(m);
+    pts.push(endM);
+    pts.forEach(m=>{ const sp=document.createElement("span"); sp.style.left=((m-startM)/total*100)+"%"; sp.textContent=fmt(m); ticks.appendChild(sp); });
+  }
+  const used = [...new Set(state.tasks.map(t=>t.cat))];
+  $("#legend").innerHTML = used.map(c=>'<span><i style="background:var('+CATS[c].color+')"></i>'+CATS[c].name+'</span>').join("")
+    + (grace>0?'<span><i style="background:repeating-linear-gradient(135deg,var(--grace) 0 2px,transparent 2px 4px)"></i>Carência</span>':"");
+  $("#nowLabel").textContent = "Agora: "+fmt(now);
+
+  // Lista
+  const list = $("#list"); list.innerHTML = "";
+  if(!sch.length){
+    list.innerHTML = '<li class="empty">Nenhuma tarefa ainda. Adicione a primeira no formulário ou use um atalho rápido.</li>';
+  }
+  sch.forEach((s,i)=>{
+    const t = s.t;
+    const isNow = !t.done && now>=s.start && now<s.end;
+    const li = document.createElement("li");
+    li.className = "task"+(t.done?" done":"")+(isNow?" current":"");
+    li.draggable = true; li.dataset.id = t.id;
+    li.innerHTML =
+      '<div class="time"><b>'+fmt(s.start)+'</b><span>'+fmt(s.end)+'</span></div>'+
+      '<input type="checkbox" class="check" id="chk-'+t.id+'" aria-label="Concluir '+esc(t.title)+'"'+(t.done?" checked":"")+'>'+
+      '<div class="body"><label class="title" for="chk-'+t.id+'">'+esc(t.title)+'</label>'+
+        '<div class="meta"><span class="tag"><i style="background:var('+CATS[t.cat].color+')"></i>'+CATS[t.cat].name+'</span><span>'+dur(t.dur)+'</span>'+(isNow?'<span class="pill-now">Agora</span>':"")+'</div></div>'+
+      '<div class="tools">'+
+        '<button type="button" class="icon" data-act="up" aria-label="Mover para cima"'+(i===0?" disabled":"")+'>'+ICON.up+'</button>'+
+        '<button type="button" class="icon" data-act="down" aria-label="Mover para baixo"'+(i===sch.length-1?" disabled":"")+'>'+ICON.down+'</button>'+
+        '<button type="button" class="icon" data-act="edit" aria-label="Editar">'+ICON.edit+'</button>'+
+        '<button type="button" class="icon" data-act="del" aria-label="Excluir">'+ICON.del+'</button>'+
+      '</div>';
+    list.appendChild(li);
+    if(s.grace>0){
+      const g = document.createElement("li");
+      g.className = "grace-row";
+      const custom = !(t.grace===null||t.grace===undefined||t.grace==="");
+      g.innerHTML = '<span class="time">'+fmt(s.end)+'</span><span></span><span class="grace-line">Carência de '+dur(s.grace)+(custom?"":" (padrão)")+'</span>';
+      list.appendChild(g);
+    }
+  });
+}
+
+// Formulário
+function fillCats(){ $("#fCat").innerHTML = Object.entries(CATS).map(([k,v])=>'<option value="'+k+'">'+v.name+'</option>').join(""); }
+function resetForm(){
+  editingId=null; $("#form").reset(); $("#fDur").value=60; $("#fGrace").value="";
+  $("#formTitle").textContent="Nova tarefa"; $("#fSubmit").textContent="Adicionar tarefa"; $("#fCancel").hidden=true;
+}
+$("#form").addEventListener("submit", e=>{
+  e.preventDefault();
+  const title = $("#fTitle").value.trim(); if(!title) return;
+  const d = Math.max(1, parseInt($("#fDur").value,10)||0);
+  const gRaw = $("#fGrace").value.trim();
+  const data = {title, cat:$("#fCat").value, dur:d, grace: gRaw===""? null : Math.max(0,parseInt(gRaw,10)||0)};
+  if(editingId){ const t = state.tasks.find(x=>x.id===editingId); Object.assign(t,data); }
+  else state.tasks.push({...data, id:uid(), done:false});
+  resetForm(); save(); render();
+});
+$("#fCancel").addEventListener("click", resetForm);
+
+function startEdit(id){
+  const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  editingId=id;
+  $("#fTitle").value=t.title; $("#fCat").value=t.cat; $("#fDur").value=t.dur; $("#fGrace").value=(t.grace===null||t.grace===undefined)?"":t.grace;
+  $("#formTitle").textContent="Editar tarefa"; $("#fSubmit").textContent="Salvar alterações"; $("#fCancel").hidden=false;
+  $("#fTitle").focus();
+}
+
+$("#presets").innerHTML = PRESETS.map((p,i)=>'<button type="button" class="chip" data-i="'+i+'">+ '+esc(p.title)+'</button>').join("");
+$("#presets").addEventListener("click", e=>{
+  const b = e.target.closest(".chip"); if(!b) return;
+  const p = PRESETS[b.dataset.i];
+  state.tasks.push({title:p.title, cat:p.cat, dur:p.dur, grace:p.grace===undefined?null:p.grace, id:uid(), done:false});
+  save(); render();
+});
+
+// Lista: ações
+$("#list").addEventListener("change", e=>{
+  if(!e.target.classList.contains("check")) return;
+  const id = e.target.closest(".task").dataset.id;
+  const t = state.tasks.find(x=>x.id===id); t.done = e.target.checked; save(); render();
+});
+$("#list").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-act]"); if(!b) return;
+  const id = b.closest(".task").dataset.id;
+  const i = state.tasks.findIndex(x=>x.id===id);
+  const act = b.dataset.act;
+  if(act==="up" && i>0){ [state.tasks[i-1],state.tasks[i]]=[state.tasks[i],state.tasks[i-1]]; }
+  else if(act==="down" && i<state.tasks.length-1){ [state.tasks[i+1],state.tasks[i]]=[state.tasks[i],state.tasks[i+1]]; }
+  else if(act==="edit"){ startEdit(id); return; }
+  else if(act==="del"){ state.tasks.splice(i,1); if(editingId===id) resetForm(); }
+  save(); render();
+});
+
+// Arrastar e soltar
+let dragId=null;
+$("#list").addEventListener("dragstart", e=>{ const li=e.target.closest(".task"); if(!li) return; dragId=li.dataset.id; li.classList.add("dragging"); try{e.dataTransfer.setData("text/plain",dragId);}catch(_){} e.dataTransfer.effectAllowed="move"; });
+$("#list").addEventListener("dragend", ()=>{ dragId=null; document.querySelectorAll(".task").forEach(l=>l.classList.remove("dragging","drop-above")); });
+$("#list").addEventListener("dragover", e=>{
+  if(!dragId) return; e.preventDefault();
+  document.querySelectorAll(".task.drop-above").forEach(l=>l.classList.remove("drop-above"));
+  const li=e.target.closest(".task"); if(li && li.dataset.id!==dragId) li.classList.add("drop-above");
+});
+$("#list").addEventListener("drop", e=>{
+  if(!dragId) return; e.preventDefault();
+  const li=e.target.closest(".task");
+  const from = state.tasks.findIndex(x=>x.id===dragId);
+  const [item] = state.tasks.splice(from,1);
+  let to = li ? state.tasks.findIndex(x=>x.id===li.dataset.id) : state.tasks.length;
+  if(to<0) to=state.tasks.length;
+  state.tasks.splice(to,0,item);
+  save(); render();
+});
+
+// Ações gerais
+$("#uncheckAll").addEventListener("click", ()=>{ state.tasks.forEach(t=>t.done=false); save(); render(); });
+$("#clearAll").addEventListener("click", ()=>{ $("#confirmClear").hidden=false; $("#listActions").hidden=true; });
+$("#confirmNo").addEventListener("click", ()=>{ $("#confirmClear").hidden=true; $("#listActions").hidden=false; });
+$("#confirmYes").addEventListener("click", ()=>{ state.tasks=[]; resetForm(); save(); render(); $("#confirmClear").hidden=true; $("#listActions").hidden=false; });
+
+$("#dayStart").addEventListener("change", e=>{ state.start = e.target.value || "09:00"; save(); render(); });
+$("#defGrace").addEventListener("input", e=>{ state.defGrace = Math.max(0, parseInt(e.target.value,10)||0); save(); render(); });
+
+state = load();
+fillCats();
+$("#dayStart").value = state.start;
+$("#defGrace").value = state.defGrace;
+render();
+setInterval(render, 60000);
+})();
+</script>
+</body>
+</html>
